@@ -1,4 +1,4 @@
-import { Bell, Search, UserCircle, ChevronDown } from 'lucide-react';
+import { Bell, Search, UserCircle, ChevronDown, LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -9,12 +9,24 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { useAuth } from '@/contexts/AuthContext';
+import { toast } from 'sonner';
 
 interface HeaderProps {
   sidebarWidth: number;
 }
 
 export function Header({ sidebarWidth }: HeaderProps) {
+  const { user, signOut } = useAuth();
+
+  const handleSignOut = async () => {
+    await signOut();
+    toast.success('Logged out successfully');
+  };
+
+  const userEmail = user?.email ?? 'User';
+  const userName = user?.user_metadata?.full_name ?? userEmail.split('@')[0];
+
   return (
     <header
       className="fixed top-0 right-0 h-16 bg-card/80 backdrop-blur-md border-b border-border z-40 flex items-center justify-between px-6"
@@ -50,8 +62,8 @@ export function Header({ sidebarWidth }: HeaderProps) {
                 <UserCircle size={20} className="text-primary" />
               </div>
               <div className="text-left hidden sm:block">
-                <p className="text-sm font-medium">Admin User</p>
-                <p className="text-xs text-muted-foreground">Super Admin</p>
+                <p className="text-sm font-medium">{userName}</p>
+                <p className="text-xs text-muted-foreground">{userEmail}</p>
               </div>
               <ChevronDown size={16} className="text-muted-foreground" />
             </Button>
@@ -62,7 +74,10 @@ export function Header({ sidebarWidth }: HeaderProps) {
             <DropdownMenuItem>Profile Settings</DropdownMenuItem>
             <DropdownMenuItem>Activity Log</DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem className="text-destructive">Log Out</DropdownMenuItem>
+            <DropdownMenuItem onClick={handleSignOut} className="text-destructive">
+              <LogOut size={16} className="mr-2" />
+              Log Out
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
