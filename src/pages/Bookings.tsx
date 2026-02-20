@@ -1,41 +1,258 @@
-import { useState } from 'react';
-import { motion } from 'framer-motion';
-import { BookingTable } from '@/components/bookings/BookingTable';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { 
-  Plus, 
-  Download, 
-  Search, 
+"use client";
+import { useState, useEffect, useRef } from "react";
+import { motion } from "framer-motion";
+import { BookingTable } from "@/components/bookings/BookingTable";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Plus,
+  Download,
+  Search,
   Filter,
   Calendar,
-  UserPlus
-} from 'lucide-react';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from '@/components/ui/dialog';
-import { Label } from '@/components/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { rooms, roomTypes } from '@/lib/mock-data';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+  UserPlus,
+  Loader2,
+  RefreshCw,
+} from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { bookingAPI, roomAPI } from "../services/api";
+import { toast } from "sonner";
+import BookingDialog from "@/components/bookings/BookingDialog";
+
+interface GuestForm {
+  first_name: string;
+  last_name: string;
+  phone: string;
+  email?: string;
+  id_proof_type: string;
+  id_proof_number: string;
+}
+
+interface BookingForm {
+  check_in_date: string;
+  check_out_date: string;
+  room_type_id: number;
+  room_ids: number[];
+  number_of_guests: number;
+  payment_method: string;
+  paid_amount: number;
+}
+
+interface BookingStats {
+  total_bookings: number;
+  pending_bookings: number;
+  confirmed_bookings: number;
+  checked_in: number;
+  checked_out: number;
+  cancelled: number;
+  total_revenue: number;
+}
 
 export default function Bookings() {
   const [isNewBookingOpen, setIsNewBookingOpen] = useState(false);
-  const availableRooms = rooms.filter(r => r.status === 'available');
+  const [loading, setLoading] = useState(false);
+  const [stats, setStats] = useState<BookingStats>({
+    total_bookings: 0,
+    pending_bookings: 0,
+    confirmed_bookings: 0,
+    checked_in: 0,
+    checked_out: 0,
+    cancelled: 0,
+    total_revenue: 0,
+  });
+  const [availableRooms, setAvailableRooms] = useState<any[]>([]);
+  const [roomTypes, setRoomTypes] = useState<any[]>([]);
+  const [autoRefresh, setAutoRefresh] = useState(true);
+  const [lastUpdate, setLastUpdate] = useState<Date>(new Date());
+  const [refreshTrigger, setRefreshTrigger] = useState(0);
+  const refreshIntervalRef = useRef<NodeJS.Timeout | null>(null);
+
+  const [guestForm, setGuestForm] = useState<GuestForm>({
+    first_name: "",
+    last_name: "",
+    phone: "",
+    email: "",
+    id_proof_type: "",
+    id_proof_number: "",
+  });
+  const [bookingForm, setBookingForm] = useState<BookingForm>({
+    check_in_date: new Date().toISOString().split("T")[0],
+    check_out_date: "",
+    room_type_id: 0,
+    room_ids: [],
+    number_of_guests: 1,
+    payment_method: "cash",
+    paid_amount: 0,
+  });
+  const [selectedTab, setSelectedTab] = useState("guest");
+
+  useEffect(() => {
+    loadStats();
+    loadRoomTypes();
+    loadAvailableRooms();
+  }, []);
+
+  // Single unified auto-refresh for both stats and table
+  useEffect(() => {
+    if (autoRefresh) {
+      refreshIntervalRef.current = setInterval(() => {
+        triggerRefresh(true); // Silent refresh for auto-refresh
+      }, 5000); // 5 seconds
+
+      return () => {
+        if (refreshIntervalRef.current) {
+          clearInterval(refreshIntervalRef.current);
+        }
+      };
+    } else {
+      if (refreshIntervalRef.current) {
+        clearInterval(refreshIntervalRef.current);
+      }
+    }
+  }, [autoRefresh]);
+
+  // Trigger refresh for both components
+  const triggerRefresh = (silent = false) => {
+    console.log("🔄 Triggering manual refresh...");
+    setRefreshTrigger((prev) => prev + 1);
+    loadStats(silent); // Load stats (show loading if not silent)
+    setLastUpdate(new Date());
+  };
+
+  const loadStats = async (silent = false) => {
+    try {
+      const response = await bookingAPI.stats();
+      console.log("Stats API Response:", response.data);
+
+      // Handle both response.data and response.data.data patterns
+      const statsData = response.data.data || response.data;
+
+      console.log("Processed Stats:", statsData);
+
+      // Map the stats with proper fallbacks
+      setStats({
+        total_bookings: statsData.total_bookings || statsData.total || 0,
+        pending_bookings: statsData.pending_bookings || statsData.pending || 0,
+        confirmed_bookings:
+          statsData.confirmed_bookings || statsData.confirmed || 0,
+        checked_in: statsData.checked_in || 0,
+        checked_out: statsData.checked_out || 0,
+        cancelled: statsData.cancelled || 0,
+        total_revenue: statsData.total_revenue || statsData.today_revenue || 0,
+      });
+    } catch (error) {
+      console.error("Failed to load stats:", error);
+      if (!silent) {
+        toast.error("Failed to load stats");
+      }
+    }
+  };
+
+  const loadRoomTypes = async () => {
+    try {
+      const response = await roomAPI.getRoomTypes();
+      const roomTypesData = response.data.data ?? response.data;
+      setRoomTypes(roomTypesData);
+      console.log("Room Types:", roomTypesData);
+    } catch (error) {
+      console.error("Failed to load room types:", error);
+      toast.error("Failed to load room types");
+    }
+  };
+
+  const loadAvailableRooms = async () => {
+    if (
+      !bookingForm.room_type_id ||
+      !bookingForm.check_in_date ||
+      !bookingForm.check_out_date
+    )
+      return;
+
+    try {
+      const response = await bookingAPI.availableRooms(bookingForm);
+      console.log("loadAvailableRooms", response.data);
+      setAvailableRooms(response.data);
+    } catch (error) {
+      console.error("Failed to load available rooms:", error);
+      toast.error("Failed to load available rooms");
+    }
+  };
+
+  const handleSubmit = async () => {
+    setLoading(true);
+    try {
+      const payload = {
+        guest: guestForm,
+        ...bookingForm,
+        number_of_guests: parseInt(bookingForm.number_of_guests.toString()),
+        paid_amount: parseFloat(bookingForm.paid_amount.toString()),
+      };
+
+      await bookingAPI.create(payload);
+      toast.success("Booking created successfully!");
+      setIsNewBookingOpen(false);
+      // Reset forms
+      setGuestForm({
+        first_name: "",
+        last_name: "",
+        phone: "",
+        email: "",
+        id_proof_type: "",
+        id_proof_number: "",
+      });
+      setBookingForm({
+        check_in_date: new Date().toISOString().split("T")[0],
+        check_out_date: "",
+        room_type_id: 0,
+        room_ids: [],
+        number_of_guests: 1,
+        payment_method: "cash",
+        paid_amount: 0,
+      });
+      // Immediate refresh after creating booking
+      triggerRefresh();
+    } catch (error: any) {
+      console.error("Booking creation error:", error);
+      toast.error(error.response?.data?.message || "Failed to create booking");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleRoomToggle = (roomId: number) => {
+    const roomIds = bookingForm.room_ids.includes(roomId)
+      ? bookingForm.room_ids.filter((id) => id !== roomId)
+      : [...bookingForm.room_ids, roomId];
+    setBookingForm({ ...bookingForm, room_ids: roomIds });
+  };
+
+  const calculateTotal = () => {
+    if (!bookingForm.room_type_id || bookingForm.room_ids.length === 0)
+      return 0;
+    const roomType = roomTypes.find((rt) => rt.id === bookingForm.room_type_id);
+    if (!roomType) return 0;
+
+    const nights = bookingForm.check_out_date
+      ? new Date(bookingForm.check_out_date).getTime() -
+        new Date(bookingForm.check_in_date).getTime()
+      : 0;
+
+    return (
+      (roomType.base_price || roomType.price) *
+      bookingForm.room_ids.length *
+      (nights / (1000 * 60 * 60 * 24))
+    );
+  };
+
+  const toggleAutoRefresh = () => {
+    setAutoRefresh(!autoRefresh);
+    toast.success(
+      autoRefresh ? "Auto-refresh disabled" : "Auto-refresh enabled",
+    );
+  };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 p-6">
       {/* Page Header */}
       <motion.div
         initial={{ opacity: 0, y: -20 }}
@@ -43,167 +260,55 @@ export default function Bookings() {
         className="flex flex-col sm:flex-row sm:items-center justify-between gap-4"
       >
         <div>
-          <h1 className="text-2xl font-bold">Booking Management</h1>
-          <p className="text-muted-foreground">Manage reservations, check-ins and check-outs</p>
+          <h1 className="text-2xl font-bold tracking-tight">
+            Booking Management
+          </h1>
+          <p className="text-muted-foreground">
+            Manage reservations, check-ins and check-outs
+          </p>
         </div>
         <div className="flex items-center gap-2">
+          <div className="text-sm text-muted-foreground hidden sm:block">
+            Last updated: {lastUpdate.toLocaleTimeString()}
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={toggleAutoRefresh}
+            className={`gap-2 ${
+              autoRefresh ? "bg-green-50 border-green-200" : ""
+            }`}
+          >
+            <RefreshCw
+              className={`h-4 w-4 ${autoRefresh ? "animate-spin" : ""}`}
+            />
+            Auto {autoRefresh ? "ON" : "OFF"}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => triggerRefresh(false)}
+            className="gap-2"
+          >
+            <RefreshCw size={16} />
+            Refresh
+          </Button>
           <Button variant="outline" size="sm" className="gap-2">
             <Download size={16} />
             Export
           </Button>
-          <Dialog open={isNewBookingOpen} onOpenChange={setIsNewBookingOpen}>
-            <DialogTrigger asChild>
-              <Button size="sm" className="gap-2">
+          <BookingDialog
+            open={isNewBookingOpen}
+            onOpenChange={setIsNewBookingOpen}
+            roomTypes={roomTypes || []}
+            onSuccess={triggerRefresh}
+            trigger={
+              <Button className="gap-2">
                 <Plus size={16} />
-                Walk-in Booking
+                New Booking
               </Button>
-            </DialogTrigger>
-            <DialogContent className="max-w-2xl">
-              <DialogHeader>
-                <DialogTitle className="flex items-center gap-2">
-                  <UserPlus size={20} />
-                  New Walk-in Booking
-                </DialogTitle>
-                <DialogDescription>
-                  Create a new booking for a walk-in customer. Fill in the guest details and select a room.
-                </DialogDescription>
-              </DialogHeader>
-              
-              <Tabs defaultValue="guest" className="mt-4">
-                <TabsList className="grid w-full grid-cols-3">
-                  <TabsTrigger value="guest">Guest Details</TabsTrigger>
-                  <TabsTrigger value="room">Room Selection</TabsTrigger>
-                  <TabsTrigger value="payment">Payment</TabsTrigger>
-                </TabsList>
-                
-                <TabsContent value="guest" className="space-y-4 mt-4">
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label>First Name</Label>
-                      <Input placeholder="Enter first name" />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Last Name</Label>
-                      <Input placeholder="Enter last name" />
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label>Phone Number</Label>
-                      <Input placeholder="+91 98765 43210" />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Email (Optional)</Label>
-                      <Input type="email" placeholder="guest@email.com" />
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label>ID Type</Label>
-                      <Select>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select ID type" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="aadhaar">Aadhaar Card</SelectItem>
-                          <SelectItem value="passport">Passport</SelectItem>
-                          <SelectItem value="driving">Driving License</SelectItem>
-                          <SelectItem value="voter">Voter ID</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="space-y-2">
-                      <Label>ID Number</Label>
-                      <Input placeholder="Enter ID number" />
-                    </div>
-                  </div>
-                </TabsContent>
-                
-                <TabsContent value="room" className="space-y-4 mt-4">
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label>Check-in Date</Label>
-                      <Input type="date" />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Check-out Date</Label>
-                      <Input type="date" />
-                    </div>
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Room Type</Label>
-                    <Select>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select room type" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {roomTypes.map(type => (
-                          <SelectItem key={type.id} value={type.id}>
-                            {type.name} - ₹{type.basePrice}/night
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Available Rooms</Label>
-                    <div className="grid grid-cols-4 gap-2">
-                      {availableRooms.map(room => (
-                        <button
-                          key={room.id}
-                          className="p-3 rounded-lg border border-border hover:border-primary hover:bg-primary/5 transition-colors text-center"
-                        >
-                          <p className="font-semibold">{room.roomNumber}</p>
-                          <p className="text-xs text-muted-foreground">{room.roomType.name}</p>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </TabsContent>
-                
-                <TabsContent value="payment" className="space-y-4 mt-4">
-                  <div className="p-4 rounded-lg bg-muted/50">
-                    <div className="flex justify-between mb-2">
-                      <span className="text-muted-foreground">Room Charges (3 nights)</span>
-                      <span className="font-semibold">₹7,500</span>
-                    </div>
-                    <div className="flex justify-between mb-2">
-                      <span className="text-muted-foreground">GST (18%)</span>
-                      <span className="font-semibold">₹1,350</span>
-                    </div>
-                    <div className="flex justify-between pt-2 border-t border-border">
-                      <span className="font-semibold">Total Amount</span>
-                      <span className="font-bold text-lg">₹8,850</span>
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label>Payment Method</Label>
-                      <Select>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select method" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="cash">Cash</SelectItem>
-                          <SelectItem value="upi">UPI</SelectItem>
-                          <SelectItem value="card">Card</SelectItem>
-                          <SelectItem value="online">Online Transfer</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Amount Received</Label>
-                      <Input type="number" placeholder="0" />
-                    </div>
-                  </div>
-                  <div className="flex justify-end gap-2 pt-4">
-                    <Button variant="outline" onClick={() => setIsNewBookingOpen(false)}>Cancel</Button>
-                    <Button>Create Booking</Button>
-                  </div>
-                </TabsContent>
-              </Tabs>
-            </DialogContent>
-          </Dialog>
+            }
+          />
         </div>
       </motion.div>
 
@@ -215,8 +320,14 @@ export default function Bookings() {
         className="flex flex-col sm:flex-row gap-4"
       >
         <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
-          <Input placeholder="Search by booking ID, guest name, or phone..." className="pl-10" />
+          <Search
+            className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+            size={18}
+          />
+          <Input
+            placeholder="Search by booking ID, guest name, or phone..."
+            className="pl-10"
+          />
         </div>
         <div className="flex gap-2">
           <Button variant="outline" className="gap-2">
@@ -235,28 +346,45 @@ export default function Bookings() {
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.15 }}
-        className="grid grid-cols-2 sm:grid-cols-4 gap-4"
+        className="grid grid-cols-2 md:grid-cols-4 gap-4"
       >
-        <div className="bg-card rounded-lg p-4 border border-border/50">
+        <div className="bg-card rounded-xl p-6 border border-border shadow-sm hover:shadow-md transition-all">
           <p className="text-sm text-muted-foreground">All Bookings</p>
-          <p className="text-2xl font-bold">24</p>
+          <p className="text-3xl font-bold text-foreground">
+            {stats.total_bookings}
+          </p>
         </div>
-        <div className="bg-card rounded-lg p-4 border border-border/50">
+        <div className="bg-card rounded-xl p-6 border border-border shadow-sm hover:shadow-md transition-all">
           <p className="text-sm text-muted-foreground">Checked In</p>
-          <p className="text-2xl font-bold text-status-occupied">8</p>
+          <p className="text-3xl font-bold text-green-600">
+            {stats.checked_in}
+          </p>
         </div>
-        <div className="bg-card rounded-lg p-4 border border-border/50">
+        <div className="bg-card rounded-xl p-6 border border-border shadow-sm hover:shadow-md transition-all">
           <p className="text-sm text-muted-foreground">Pending Check-in</p>
-          <p className="text-2xl font-bold text-status-reserved">5</p>
+          <p className="text-3xl font-bold text-orange-600">
+            {stats.confirmed_bookings}
+          </p>
         </div>
-        <div className="bg-card rounded-lg p-4 border border-border/50">
-          <p className="text-sm text-muted-foreground">Today's Revenue</p>
-          <p className="text-2xl font-bold text-status-available">₹45,500</p>
+        <div className="bg-card rounded-xl p-6 border border-border shadow-sm hover:shadow-md transition-all">
+          <p className="text-sm text-muted-foreground">Total Revenue</p>
+          <p className="text-3xl font-bold text-blue-600">
+            ₹{stats.total_revenue.toLocaleString()}
+          </p>
         </div>
       </motion.div>
 
       {/* Booking Table */}
-      <BookingTable />
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.2 }}
+      >
+        <BookingTable
+          refreshTrigger={refreshTrigger}
+          onActionComplete={triggerRefresh}
+        />
+      </motion.div>
     </div>
   );
 }

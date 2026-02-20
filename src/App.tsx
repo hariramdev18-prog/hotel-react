@@ -16,9 +16,9 @@ import Reports from "./pages/Reports";
 import Settings from "./pages/Settings";
 import Auth from "./pages/Auth";
 import NotFound from "./pages/NotFound";
+import ProfilePage from "./pages/ProfilePage";
 
 const queryClient = new QueryClient();
-
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
@@ -29,7 +29,7 @@ const App = () => (
           <Routes>
             {/* Public route */}
             <Route path="/auth" element={<Auth />} />
-            
+
             {/* Protected routes */}
             <Route element={<ProtectedRoute />}>
               <Route element={<MainLayout />}>
@@ -41,9 +41,10 @@ const App = () => (
                 <Route path="/housekeeping" element={<Housekeeping />} />
                 <Route path="/reports" element={<Reports />} />
                 <Route path="/settings" element={<Settings />} />
+                <Route path="/profile" element={<ProfilePage />} />
               </Route>
             </Route>
-            
+
             <Route path="*" element={<NotFound />} />
           </Routes>
         </BrowserRouter>

@@ -1,71 +1,81 @@
-import { RoomStatus } from '@/types/hotel';
-import { cn } from '@/lib/utils';
-import { 
-  CheckCircle, 
-  Clock, 
-  UserCheck, 
-  AlertTriangle, 
-  Sparkles, 
-  Wrench 
-} from 'lucide-react';
+import { cn } from "@/lib/utils";
+import {
+  CheckCircle,
+  Clock,
+  UserCheck,
+  AlertTriangle,
+  Sparkles,
+  Wrench,
+} from "lucide-react";
 
 interface RoomStatusBadgeProps {
-  status: RoomStatus;
-  size?: 'sm' | 'md' | 'lg';
+  status: string; // ✅ Changed from RoomStatus to string
+  size?: "sm" | "md" | "lg";
 }
 
-const statusConfig: Record<RoomStatus, {
-  label: string;
-  icon: React.ReactNode;
-  className: string;
-}> = {
+const sizeStyles: Record<string, string> = {
+  // ✅ ADD MISSING sizeStyles
+  sm: "px-2 py-0.5 text-xs",
+  md: "px-2.5 py-1 text-sm",
+  lg: "px-3 py-1.5 text-base",
+};
+
+const statusConfig: Record<
+  string,
+  {
+    label: string;
+    icon: React.ReactNode;
+    className: string;
+  }
+> = {
   available: {
-    label: 'Available',
+    label: "Available",
     icon: <CheckCircle size={14} />,
-    className: 'bg-status-available/15 text-status-available border-status-available/30',
+    className: "bg-green-100 text-green-800 border-green-200",
   },
   reserved: {
-    label: 'Reserved',
+    label: "Reserved",
     icon: <Clock size={14} />,
-    className: 'bg-status-reserved/15 text-status-reserved border-status-reserved/30',
+    className: "bg-orange-100 text-orange-800 border-orange-200",
   },
-  occupied: {
-    label: 'Occupied',
+  checked_in: {
+    // ✅ FIXED: No ** markdown
+    label: "Checked In",
     icon: <UserCheck size={14} />,
-    className: 'bg-status-occupied/15 text-status-occupied border-status-occupied/30',
+    className: "bg-red-100 text-red-800 border-red-200",
   },
   dirty: {
-    label: 'Dirty',
+    label: "Dirty",
     icon: <AlertTriangle size={14} />,
-    className: 'bg-status-dirty/15 text-status-dirty border-status-dirty/30',
+    className: "bg-red-500/10 text-red-600 border-red-200",
   },
   cleaning: {
-    label: 'Cleaning',
+    label: "Cleaning",
     icon: <Sparkles size={14} />,
-    className: 'bg-status-cleaning/15 text-status-cleaning border-status-cleaning/30',
+    className: "bg-blue-100 text-blue-800 border-blue-200",
   },
   maintenance: {
-    label: 'Maintenance',
+    label: "Maintenance",
     icon: <Wrench size={14} />,
-    className: 'bg-status-maintenance/15 text-status-maintenance border-status-maintenance/30',
+    className: "bg-gray-100 text-gray-800 border-gray-200",
   },
 };
 
-const sizeStyles = {
-  sm: 'px-2 py-0.5 text-xs',
-  md: 'px-2.5 py-1 text-xs',
-  lg: 'px-3 py-1.5 text-sm',
-};
+export function RoomStatusBadge({ status, size = "md" }: RoomStatusBadgeProps) {
+  const config = statusConfig[status] || {
+    label: status.replace("_", " ").replace(/\b\w/g, (l) => l.toUpperCase()),
+    icon: <AlertTriangle size={14} />,
+    className: "bg-gray-100 text-gray-800 border-gray-200",
+  };
 
-export function RoomStatusBadge({ status, size = 'md' }: RoomStatusBadgeProps) {
-  const config = statusConfig[status];
+  const sizeClass = sizeStyles[size] || sizeStyles.md;
 
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-full font-medium border',
+        "inline-flex items-center gap-1.5 rounded-full font-medium border",
         config.className,
-        sizeStyles[size]
+        sizeClass // ✅ Use sizeClass variable
       )}
     >
       {config.icon}

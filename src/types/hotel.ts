@@ -1,31 +1,31 @@
 // Room Status State Machine
-export type RoomStatus = 
-  | 'available' 
-  | 'reserved' 
-  | 'occupied' 
-  | 'dirty' 
-  | 'cleaning' 
-  | 'maintenance';
+export type RoomStatus =
+  | "available"
+  | "reserved"
+  | "checked_in"
+  | "dirty"
+  | "cleaning"
+  | "maintenance";
 
-export type BookingStatus = 
-  | 'confirmed' 
-  | 'checked_in' 
-  | 'checked_out' 
-  | 'cancelled' 
-  | 'no_show';
+export type BookingStatus =
+  | "confirmed"
+  | "checked_in"
+  | "checked_out"
+  | "cancelled"
+  | "no_show";
 
-export type BookingSource = 'walk_in' | 'online' | 'agent' | 'corporate';
+export type BookingSource = "walk_in" | "online" | "agent" | "corporate";
 
-export type PaymentMethod = 'cash' | 'upi' | 'card' | 'online';
+export type PaymentMethod = "cash" | "upi" | "card" | "online";
 
-export type PaymentStatus = 'pending' | 'partial' | 'paid' | 'refunded';
+export type PaymentStatus = "pending" | "partial" | "paid" | "refunded";
 
-export type UserRole = 
-  | 'super_admin' 
-  | 'manager' 
-  | 'receptionist' 
-  | 'accountant' 
-  | 'housekeeping';
+export type UserRole =
+  | "super_admin"
+  | "manager"
+  | "receptionist"
+  | "accountant"
+  | "housekeeping";
 
 export interface RoomType {
   id: string;
@@ -95,8 +95,8 @@ export interface HousekeepingTask {
   roomId: string;
   room: Room;
   assignedTo: string;
-  status: 'pending' | 'in_progress' | 'completed';
-  priority: 'low' | 'medium' | 'high';
+  status: "pending" | "in_progress" | "completed";
+  priority: "low" | "medium" | "high";
   notes?: string;
   createdAt: string;
   completedAt?: string;

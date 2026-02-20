@@ -1,14 +1,20 @@
-import { useState } from 'react';
-import { Outlet } from 'react-router-dom';
-import { Sidebar } from './Sidebar';
-import { Header } from './Header';
+import { useState } from "react";
+import { Outlet } from "react-router-dom";
+import { Sidebar } from "./Sidebar";
+import { Header } from "./Header";
 
 export function MainLayout() {
-  const [sidebarWidth] = useState(260);
+  const [collapsed, setCollapsed] = useState(false);
+
+  // Calculate sidebar width based on collapsed state
+  const sidebarWidth = collapsed ? 72 : 260;
 
   return (
     <div className="min-h-screen bg-background">
-      <Sidebar />
+      <Sidebar
+        collapsed={collapsed}
+        onToggleCollapse={() => setCollapsed(!collapsed)}
+      />
       <Header sidebarWidth={sidebarWidth} />
       <main
         className="pt-16 min-h-screen transition-all duration-200"
